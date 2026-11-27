@@ -201,10 +201,31 @@
   });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('open')) { closeMenu(); menuBtn.focus(); } });
 
+  // Nav jumps: the browser's own smooth scroll crawls through ~10k px of chapters (2-4s),
+  // flashing every book on the way and letting a second click land on the wrong one.
+  // Instead: cut to just short of the target, then glide the last stretch in a fixed time.
+  let jumpId = 0;
+  const stopJump = () => { cancelAnimationFrame(jumpId); jumpId = 0; };
+  ['wheel', 'touchstart', 'keydown'].forEach((ev) => addEventListener(ev, stopJump, { passive: true }));
+  function glideTo(target) {
+    stopJump();
+    const lead = innerHeight * 0.9;
+    let from = scrollY;
+    if (Math.abs(target - from) > lead) { from = target - Math.sign(target - from) * lead; scrollTo({ top: from, behavior: 'instant' }); }
+    const dist = target - from, dur = 750, t0 = performance.now();
+    const ease = (t) => 1 - Math.pow(1 - t, 3);
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / dur);
+      scrollTo({ top: from + dist * ease(k), behavior: 'instant' });
+      jumpId = k < 1 ? requestAnimationFrame(step) : 0;
+    };
+    jumpId = requestAnimationFrame(step);
+  }
   function goTo(id, instant) {
+    measure();
     const i = names.indexOf(id === 'top' ? 'hero' : id);
-    const target = i >= 0 ? stops[i] : (document.getElementById(id)?.offsetTop || 0);
-    scrollTo({ top: target, behavior: reduce || instant ? 'instant' : 'smooth' });
+    const target = i >= 0 ? stops[i] : (document.getElementById(id)?.getBoundingClientRect().top + scrollY || 0);
+    if (reduce || instant) { stopJump(); scrollTo({ top: target, behavior: 'instant' }); } else glideTo(target);
     history.replaceState(null, '', id === 'top' ? location.pathname : '#' + id);
   }
   document.addEventListener('click', (e) => {
