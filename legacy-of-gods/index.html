@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090809">
+<title>Legacy of Gods</title>
+<meta name="description" content="An unofficial, immersive reading room for Rina Kent's Legacy of Gods series. Six stories, one dangerous legacy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Inter:wght@300;400;500&family=Pinyon+Script&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<a class="skip" href="#malice">Skip to the first book</a>
+
+<div class="backdrop" aria-hidden="true">
+  <figure class="bd bd-mansion-court" data-sec="malice" data-step="0"><img src="img/bg/mansion-court.webp" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="bd bd-roses-red" data-sec="malice" data-step="1"><img src="img/bg/roses-red.webp" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="bd bd-bell-court" data-sec="pain" data-step="0"><img src="img/bg/bell-court.webp" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="bd bd-green-lamp-library" data-sec="pain" data-step="1"><img src="img/bg/green-lamp-library.webp" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="bd bd-marble-stair" data-sec="wrath" data-step="0"><img src="img/bg/marble-stair.webp" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="bd bd-chandelier-stair" data-sec="wrath" data-step="1"><img src="img/bg/chandelier-stair.webp" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="bd bd-fireplace-library" data-sec="ruin" data-step="0"><img src="img/bg/fireplace-library.webp" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="bd bd-hooded-court" data-sec="ruin" data-step="1"><img src="img/bg/hooded-court.webp" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="bd bd-manuscript-desk" data-sec="fury" data-step="0"><img src="img/bg/manuscript-desk.webp" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="bd bd-candle-library" data-sec="fury" data-step="1"><img src="img/bg/candle-library.webp" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="bd bd-navy-stair" data-sec="war" data-step="0"><img src="img/bg/navy-stair.webp" alt="" loading="lazy" decoding="async"></figure>
+  <figure class="bd bd-roses-burgundy" data-sec="close" data-step="0"><img src="img/bg/roses-burgundy.webp" alt="" loading="lazy" decoding="async"></figure>
+</div>
+<canvas id="world" aria-hidden="true"></canvas>
+<div class="grade" aria-hidden="true"></div>
+
+<div class="fg" aria-hidden="true">
+  <div class="fg-layer fg-roses" data-for="hero malice war close"></div>
+  <div class="fg-layer fg-rain" data-for="pain fury"></div>
+  <div class="fg-layer fg-city" data-for="wrath"></div>
+  <div class="fg-layer fg-papers" data-for="ruin"></div>
+</div>
+
+<div class="cursor" aria-hidden="true"><span class="c-ring"></span><span class="c-dot"></span></div>
+
+<header class="nav">
+  <a class="brand" href="#top" data-magnetic aria-label="Legacy of Gods, back to the top">
+    <span class="brand-mark">L<i>G</i></span><span class="brand-txt">Legacy of Gods</span>
+  </a>
+  <nav class="nav-links" id="navLinks" aria-label="Books">
+    <a href="#malice" data-sec="malice"><i>I</i><span>Malice</span></a>
+    <a href="#pain" data-sec="pain"><i>II</i><span>Pain</span></a>
+    <a href="#wrath" data-sec="wrath"><i>III</i><span>Wrath</span></a>
+    <a href="#ruin" data-sec="ruin"><i>IV</i><span>Ruin</span></a>
+    <a href="#fury" data-sec="fury"><i>V</i><span>Fury</span></a>
+    <a href="#war" data-sec="war"><i>VI</i><span>War</span></a>
+  </nav>
+  <div class="nav-right">
+    <a class="nav-back" href="../index.html" data-magnetic>← Library</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="navLinks"><span>Menu</span></button>
+  </div>
+</header>
+
+<nav class="rail" aria-label="Chapter progress">
+  <ol>
+    <li><a href="#top" data-sec="hero"><span class="sr">Opening</span></a></li>
+    <li><a href="#malice" data-sec="malice"><span class="sr">God of Malice</span></a></li>
+    <li><a href="#pain" data-sec="pain"><span class="sr">God of Pain</span></a></li>
+    <li><a href="#wrath" data-sec="wrath"><span class="sr">God of Wrath</span></a></li>
+    <li><a href="#ruin" data-sec="ruin"><span class="sr">God of Ruin</span></a></li>
+    <li><a href="#fury" data-sec="fury"><span class="sr">God of Fury</span></a></li>
+    <li><a href="#war" data-sec="war"><span class="sr">God of War</span></a></li>
+    <li><a href="#close" data-sec="close"><span class="sr">Closing</span></a></li>
+  </ol>
+  <p class="rail-num" aria-hidden="true"><b id="railNum">00</b> / 06</p>
+</nav>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero" id="hero" data-sec="hero" aria-labelledby="heroTitle">
+    <div class="hero-bg" aria-hidden="true"><img src="img/masked-wood.webp" alt="" width="736" height="1308" fetchpriority="high"></div>
+    <div class="hero-inner">
+      <p class="label" data-reveal><span class="ch-num">Rina Kent</span><span class="rule"></span>The God Series · Dark romance · 18+</p>
+      <h1 id="heroTitle" class="hero-title" data-split>Legacy<br> <em>of</em> Gods</h1>
+      <p class="hero-sub" data-reveal>Six stories. One dangerous legacy.</p>
+      <p class="hero-copy" data-reveal>A world where power is inherited, secrets are protected and nothing comes without a price.</p>
+      <a class="enter" href="#malice" data-magnetic data-reveal><span>Enter the world</span><svg viewBox="0 0 40 12" aria-hidden="true"><path d="M0 6h38M33 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1"/></svg></a>
+    </div>
+    <p class="vert" aria-hidden="true">Six books · One bloodline · No innocent hearts</p>
+    <p class="scroll-cue" aria-hidden="true"><span></span>Scroll</p>
+  </section>
+
+  <!-- 01 MALICE -->
+  <section class="chapter" id="malice" data-sec="malice" aria-labelledby="t-malice">
+    <div class="ch-stage">
+      <span class="numeral" aria-hidden="true">I</span>
+      <div class="ch-text">
+        <p class="label" data-reveal><span class="ch-num">01</span><span class="rule"></span>Book One</p>
+        <h2 id="t-malice" class="ch-title" data-split>God <em>of</em> Malice</h2>
+        <p class="pair" data-reveal>Killian Carson <span>×</span> Glyndon King</p>
+        <p class="intro" data-reveal>Charm worn like a perfectly tailored mask. It begins at the edge of a cliff, with a stranger who decides the girl in front of him is something to study, and keep. Every refusal only sharpens his interest.</p>
+        <ul class="motifs" data-reveal aria-label="Atmosphere"><li>Obsession</li><li>Dangerous charm</li><li>Psychological games</li></ul>
+        <button class="discover" type="button" data-book="malice" data-magnetic data-reveal>Discover book <span aria-hidden="true">→</span></button>
+      </div>
+      <figure class="cover" data-reveal data-tilt>
+        <div class="frame"><img src="img/god-of-malice.webp" alt="Fan-made cover for God of Malice: a man in a glowing red mask holds a kneeling blonde girl by the jaw on a stormy sea cliff." width="1080" height="1350" loading="lazy"></div>
+        <figcaption><span>Vol. I</span> Cliffside · Crimson · Storm</figcaption>
+      </figure>
+      <p class="note" aria-hidden="true">you looked first.</p>
+      <p class="vert" aria-hidden="true">God of Malice · Volume One</p>
+    </div>
+  </section>
+
+  <!-- 02 PAIN -->
+  <section class="chapter" id="pain" data-sec="pain" aria-labelledby="t-pain">
+    <div class="ch-stage">
+      <span class="numeral" aria-hidden="true">II</span>
+      <div class="ch-text">
+        <p class="label" data-reveal><span class="ch-num">02</span><span class="rule"></span>Book Two</p>
+        <h2 id="t-pain" class="ch-title" data-split>God <em>of</em> Pain</h2>
+        <p class="pair" data-reveal>Creighton King <span>×</span> Annika Volkov</p>
+        <p class="intro" data-reveal>He speaks almost entirely in silences. She walks into every room like it was made for colour. A sheltered daughter of a dangerous family, a quiet boy with walls built far too high, and the rain that refuses to stop between them.</p>
+        <ul class="motifs" data-reveal aria-label="Atmosphere"><li>Silence</li><li>Opposites</li><li>Hidden softness</li></ul>
+        <button class="discover" type="button" data-book="pain" data-magnetic data-reveal>Discover book <span aria-hidden="true">→</span></button>
+      </div>
+      <figure class="cover" data-reveal data-tilt>
+        <div class="frame"><img src="img/god-of-pain.webp" alt="A couple dancing barefoot in heavy rain on a city rooftop, she in a lilac dress, he in soaked black." width="735" height="919" loading="lazy"></div>
+        <figcaption><span>Vol. II</span> Rain · Moonlight · Lilac</figcaption>
+      </figure>
+      <p class="note" aria-hidden="true">say it without words.</p>
+      <p class="vert" aria-hidden="true">God of Pain · Volume Two</p>
+    </div>
+  </section>
+
+  <!-- 03 WRATH -->
+  <section class="chapter" id="wrath" data-sec="wrath" aria-labelledby="t-wrath">
+    <div class="ch-stage">
+      <span class="numeral" aria-hidden="true">III</span>
+      <div class="ch-text">
+        <p class="label" data-reveal><span class="ch-num">03</span><span class="rule"></span>Book Three</p>
+        <h2 id="t-wrath" class="ch-title" data-split>God <em>of</em> Wrath</h2>
+        <p class="pair" data-reveal>Jeremy Volkov <span>×</span> Cecily Knight</p>
+        <p class="intro" data-reveal>The heir to a feared name, and the girl who refuses to be impressed by it. Rival families, inherited power, and a gaze she can feel on the back of her neck long before she ever turns around.</p>
+        <ul class="motifs" data-reveal aria-label="Atmosphere"><li>Power</li><li>Rivalry</li><li>Pursuit</li></ul>
+        <button class="discover" type="button" data-book="wrath" data-magnetic data-reveal>Discover book <span aria-hidden="true">→</span></button>
+      </div>
+      <figure class="cover" data-reveal data-tilt>
+        <div class="frame"><img src="img/god-of-wrath.webp" alt="A silver-haired girl in a 'Nerd? I prefer intellectually superior' top walks a lamplit path at night, a masked man in leather following behind." width="736" height="1222" loading="lazy"></div>
+        <figcaption><span>Vol. III</span> Night walk · Leather · Lamplight</figcaption>
+      </figure>
+      <p class="note" aria-hidden="true">don't turn around.</p>
+      <p class="vert" aria-hidden="true">God of Wrath · Volume Three</p>
+    </div>
+  </section>
+
+  <!-- 04 RUIN -->
+  <section class="chapter" id="ruin" data-sec="ruin" aria-labelledby="t-ruin">
+    <div class="ch-stage">
+      <span class="numeral" aria-hidden="true">IV</span>
+      <div class="ch-text">
+        <p class="label" data-reveal><span class="ch-num">04</span><span class="rule"></span>Book Four</p>
+        <h2 id="t-ruin" class="ch-title" data-split>God <em>of</em> Ruin</h2>
+        <p class="pair" data-reveal>Landon King <span>×</span> Mia Sokolov</p>
+        <p class="intro" data-reveal>An artist who treats people like unfinished sculptures, and a girl who answers him with silence sharper than any word. Mirrors, moves and counter-moves — a game where both players are certain they're winning.</p>
+        <ul class="motifs" data-reveal aria-label="Atmosphere"><li>Chaos</li><li>Mind games</li><li>Secrets</li></ul>
+        <button class="discover" type="button" data-book="ruin" data-magnetic data-reveal>Discover book <span aria-hidden="true">→</span></button>
+      </div>
+      <figure class="cover" data-reveal data-tilt>
+        <div class="frame"><img src="img/god-of-ruin.webp" alt="A dark-haired man and a blonde girl with a blue ribbon face each other, arms crossed, across a chessboard." width="736" height="986" loading="lazy"></div>
+        <figcaption><span>Vol. IV</span> Chessboard · Ribbon · Candle</figcaption>
+      </figure>
+      <p class="note" aria-hidden="true">your move.</p>
+      <p class="vert" aria-hidden="true">God of Ruin · Volume Four</p>
+    </div>
+  </section>
+
+  <!-- 05 FURY -->
+  <section class="chapter" id="fury" data-sec="fury" aria-labelledby="t-fury">
+    <div class="ch-stage">
+      <span class="numeral" aria-hidden="true">V</span>
+      <div class="ch-text">
+        <p class="label" data-reveal><span class="ch-num">05</span><span class="rule"></span>Book Five</p>
+        <h2 id="t-fury" class="ch-title" data-split>God <em>of</em> Fury</h2>
+        <p class="pair" data-reveal>Nikolai Sokolov <span>×</span> Brandon King</p>
+        <p class="intro" data-reveal>Chaos with tattooed hands, and a perfectly composed artist who has spent his life being the calm one. A want neither of them can name out loud — and one of them pretending, carefully, that it isn't there at all.</p>
+        <ul class="motifs" data-reveal aria-label="Atmosphere"><li>Forbidden</li><li>Identity</li><li>Vulnerability</li></ul>
+        <button class="discover" type="button" data-book="fury" data-magnetic data-reveal>Discover book <span aria-hidden="true">→</span></button>
+      </div>
+      <figure class="cover" data-reveal data-tilt>
+        <div class="frame"><img src="img/god-of-fury.webp" alt="A tattooed man in a black tank top leans in close to another man against a brick wall under warm streetlight." width="736" height="1308" loading="lazy"></div>
+        <figcaption><span>Vol. V</span> Brick · Ink · Amber light</figcaption>
+      </figure>
+      <p class="note" aria-hidden="true">stop pretending.</p>
+      <p class="vert" aria-hidden="true">God of Fury · Volume Five</p>
+    </div>
+  </section>
+
+  <!-- 06 WAR -->
+  <section class="chapter" id="war" data-sec="war" aria-labelledby="t-war">
+    <div class="ch-stage">
+      <span class="numeral" aria-hidden="true">VI</span>
+      <div class="ch-text">
+        <p class="label" data-reveal><span class="ch-num">06</span><span class="rule"></span>Book Six</p>
+        <h2 id="t-war" class="ch-title" data-split>God <em>of</em> War</h2>
+        <p class="pair" data-reveal>Eli King <span>×</span> Ava Nash</p>
+        <p class="intro" data-reveal>The cold heir who plans every move ten steps ahead, and the one person he has never managed to predict. Behind the last set of doors, the legacy finally comes due.</p>
+        <ul class="motifs" data-reveal aria-label="Atmosphere"><li>Legacy</li><li>Strategy</li><li>Second chances</li></ul>
+        <button class="discover" type="button" data-book="war" data-magnetic data-reveal>Discover book <span aria-hidden="true">→</span></button>
+      </div>
+      <figure class="cover" data-reveal data-tilt>
+        <div class="frame"><img src="img/god-of-war.webp" alt="A blonde girl in a pink sequinned dress reads on a leather chesterfield in a dark library while a man in a suit watches from behind." width="736" height="1220" loading="lazy"></div>
+        <figcaption><span>Vol. VI</span> Library · Leather · Gold</figcaption>
+      </figure>
+      <p class="note" aria-hidden="true">checkmate, darling.</p>
+      <p class="vert" aria-hidden="true">God of War · Volume Six</p>
+    </div>
+  </section>
+
+  <!-- CLOSING -->
+  <section class="closing" id="close" data-sec="close" aria-labelledby="t-close">
+    <div class="close-inner">
+      <p class="label" data-reveal><span class="ch-num">Fin</span><span class="rule"></span>Afterword</p>
+      <h2 id="t-close" class="close-title" data-split>The gods never really leave.</h2>
+      <p class="hero-sub" data-reveal>Six stories. One legacy. No innocent hearts.</p>
+      <div class="close-actions" data-reveal>
+        <a class="enter" href="#top" data-magnetic><span>Begin again</span></a>
+        <a class="enter ghost" href="../index.html" data-magnetic><span>Return to the library</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <ol class="foot-books">
+    <li><i>I</i> God of Malice</li><li><i>II</i> God of Pain</li><li><i>III</i> God of Wrath</li>
+    <li><i>IV</i> God of Ruin</li><li><i>V</i> God of Fury</li><li><i>VI</i> God of War</li>
+  </ol>
+  <p><em>Legacy of Gods</em> is a series by Rina Kent — <a href="https://rinakent.com" rel="noopener" target="_blank">rinakent.com</a>. These are dark romances with mature content; check the author's content notes before reading.</p>
+  <p class="fine">An unofficial fan page for a personal library. Not affiliated with the author or publisher. Artwork is fan-made reference imagery, credited to its original creators.</p>
+</footer>
+
+<dialog class="dossier" id="dossier" aria-labelledby="dTitle">
+  <div class="d-media"><img id="dImg" alt=""></div>
+  <div class="d-body">
+    <button class="d-close" type="button" id="dClose" aria-label="Close">✕</button>
+    <p class="label"><span class="ch-num" id="dNum"></span><span class="rule"></span><span id="dVol"></span></p>
+    <h2 id="dTitle" class="d-title"></h2>
+    <p class="pair" id="dPair"></p>
+    <p class="d-lede" id="dLede"></p>
+    <dl class="d-facts" id="dFacts"></dl>
+    <p class="note" id="dNote"></p>
+    <div class="d-actions">
+      <a class="enter" id="dNext" href="#"><span>Next world</span></a>
+      <a class="enter ghost" href="https://rinakent.com" rel="noopener" target="_blank"><span>Author's site</span></a>
+    </div>
+  </div>
+</dialog>
+
+<script src="main.js" defer></script>
+<script type="module" src="world.js"></script>
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0708">
+  <title>My Library</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <span></span>
+      <div class="top-actions">
+        <button id="addBtn" class="pill solid">+ Add books</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow">A personal archive</p>
+      <h1 id="libTitle" contenteditable="true" spellcheck="false" title="Click to rename">Welcome to the library, darling</h1>
+      <canvas id="titleGarden" class="title-garden" title="Click to rename" hidden></canvas>
+      <p class="eyebrow" id="count">0 volumes</p>
+    </section>
+
+    <section id="continue" class="continue" hidden>
+      <p class="eyebrow center">Continue reading</p>
+      <div id="continueList" class="continue-list"></div>
+    </section>
+
+    <div class="controls">
+      <input id="search" class="search" type="search" placeholder="What are you looking for?" autocomplete="off">
+      <div id="chips" class="chips"></div>
+      <div class="view-row">
+        <div class="seg" role="tablist">
+          <button data-view="spines" class="seg-btn">Shelf</button>
+          <button data-view="covers" class="seg-btn">Covers</button>
+        </div>
+        <select id="sort" class="select" aria-label="Sort">
+          <option value="recent">Recently read</option>
+          <option value="added">Recently added</option>
+          <option value="title">Title A–Z</option>
+          <option value="author">Author A–Z</option>
+          <option value="progress">Progress</option>
+        </select>
+      </div>
+    </div>
+
+    <main id="shelf" class="shelf"></main>
+
+    <div id="empty" class="empty" hidden>
+      <div class="empty-books" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <h2>Your shelf is waiting</h2>
+      <p>Drop PDF files anywhere on this page, or</p>
+      <button class="pill solid" id="emptyAdd">Choose PDFs</button>
+    </div>
+
+    <footer class="foot">Books are stored privately in this browser on this device.<a class="foot-lux" href="legacy-of-gods/index.html"><span>Exclusive</span>Rina Kent · Legacy of Gods <i>— a dark romance reading room →</i></a></footer>
+  </div>
+
+  <input type="file" id="fileInput" accept="application/pdf,.pdf" multiple hidden>
+  <div id="drop" class="drop" hidden><div>Drop to add to your shelf</div></div>
+
+  <!-- Book details -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <button class="icon-btn modal-x" id="modalClose" aria-label="Close">✕</button>
+      <div class="m-cover" id="mCoverWrap"><img id="mCover" alt=""><span class="pick-dot" id="mPickDot" hidden></span></div>
+      <div class="m-body">
+        <p class="eyebrow" id="mMeta"></p>
+        <h2 id="mTitle" contenteditable="true" spellcheck="false"></h2>
+        <p id="mAuthor" class="m-author" contenteditable="true" spellcheck="false" data-placeholder="Add author"></p>
+        <div class="m-progress">
+          <div class="bar"><span id="mBar"></span></div>
+          <span id="mProg"></span>
+        </div>
+        <p class="eyebrow small">Shelves</p>
+        <div id="mShelves" class="chips left"></div>
+        <p class="eyebrow small">Spine colour</p>
+        <div class="m-spine">
+          <span class="spine-preview" id="mSpinePrev" aria-hidden="true"></span>
+          <div class="swatches" id="mSwatches"></div>
+          <button class="pill" id="mDropper" title="Click a spot on the cover to use its colour">&#8982; Pick from cover</button>
+          <label class="pill custom-colour" title="Choose any colour">Custom<input type="color" id="mSpineCustom"></label>
+          <button class="pill ghost-text" id="mSpineAuto" title="Go back to the automatic colour">Auto</button>
+        </div>
+        <p class="pick-hint" id="mPickHint" hidden>Click anywhere on the cover to colour the spine &middot; Esc to cancel</p>
+        <div class="m-actions">
+          <button class="pill solid" id="mRead">Start reading</button>
+          <button class="pill" id="mFinish">Mark as finished</button>
+          <button class="pill danger" id="mDelete">Remove</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reader -->
+  <div id="reader" class="reader" hidden data-rtheme="night">
+    <div class="r-top">
+      <button class="r-btn" id="rClose" title="Back to library (Esc)">← <span class="lbl">Library</span></button>
+      <div class="r-title" id="rTitle"></div>
+      <div class="r-tools">
+        <button class="r-btn" id="rSideBtn" title="Contents & bookmarks">☰</button>
+        <button class="r-btn" id="rMark" title="Bookmark this page (B)">☆</button>
+        <span class="r-sep"></span>
+        <button class="r-btn" id="rZoomOut" title="Zoom out (−)">−</button>
+        <button class="r-btn mono" id="rZoom" title="Reset zoom">100%</button>
+        <button class="r-btn" id="rZoomIn" title="Zoom in (+)">+</button>
+        <button class="r-btn" id="rFit" title="Fit page / width (W)">Fit page</button>
+        <button class="r-btn" id="rSpread" title="One / two pages (D)">1 page</button>
+        <span class="r-sep"></span>
+        <div class="r-themes">
+          <button data-rt="light" title="Paper">Aa</button>
+          <button data-rt="sepia" title="Sepia">Aa</button>
+          <button data-rt="night" title="Night">Aa</button>
+        </div>
+        <button class="r-btn" id="rFull" title="Fullscreen (F)">⛶</button>
+      </div>
+    </div>
+
+    <aside id="rSide" class="r-side" hidden>
+      <div class="seg small">
+        <button class="seg-btn active" data-tab="toc">Contents</button>
+        <button class="seg-btn" data-tab="marks">Bookmarks</button>
+      </div>
+      <div id="rToc" class="r-list"></div>
+      <div id="rMarks" class="r-list" hidden></div>
+    </aside>
+
+    <div id="rStage" class="r-stage"><div id="rPages" class="r-pages"></div></div>
+    <button class="r-nav prev" id="rPrev" aria-label="Previous page">‹</button>
+    <button class="r-nav next" id="rNext" aria-label="Next page">›</button>
+
+    <div class="r-bottom">
+      <span id="rPageLabel" class="mono"></span>
+      <input type="range" id="rSlider" min="1" max="1" value="1" aria-label="Page">
+      <span id="rPct" class="mono"></span>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js"></script>
+  <script src="garden-title.js"></script>
+</body>
+</html>

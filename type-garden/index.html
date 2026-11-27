@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TYPE GARDEN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<style>
+  :root { --bg: #0B0B12; --ink: #F5F0EA; --serif: "Playfair Display", Georgia, serif; --mono: "DM Mono", ui-monospace, monospace; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--ink);
+    transition: background-color .35s, color .35s; -webkit-text-size-adjust: 100%; }
+  #app { position: fixed; top: 0; left: 0; right: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  [data-touch="true"] #app { touch-action: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #type { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; caret-color: transparent;
+    font-size: 16px; border: 0; padding: 0; margin: 0; outline: none; background: transparent; color: transparent; }
+
+  .ui { position: absolute; z-index: 2; font-family: var(--mono); color: var(--ink); user-select: none; -webkit-user-select: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+  #brand { top: 22px; left: 24px; pointer-events: none; }
+  #brand h1 { margin: 0; font: 700 22px/1 var(--serif); letter-spacing: .01em; }
+  #brand p { margin: 7px 0 0; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
+
+  #modes { top: 20px; right: 20px; display: flex; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 999px; padding: 3px; }
+  #modes button { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; padding: 7px 13px; border-radius: 999px; opacity: .6; transition: opacity .2s, background-color .35s, color .35s; }
+  #modes button.on { background: var(--ink); color: var(--bg); opacity: 1; }
+
+  #rail { right: 18px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; }
+  #rail button { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent);
+    transition: transform .2s, box-shadow .2s; }
+  #rail button:hover { transform: scale(1.18); }
+  #rail button.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); }
+
+  #keys { left: 24px; bottom: 20px; font-size: 10px; line-height: 1.8; opacity: .45; white-space: pre; pointer-events: none; }
+
+  #presets, #export { display: none; }
+  .poster #presets { display: flex; left: 50%; bottom: 18px; transform: translateX(-50%); gap: 4px 14px; flex-wrap: wrap; justify-content: center; max-width: min(560px, 60vw); }
+  .poster #export { display: flex; right: 20px; bottom: 18px; gap: 8px; }
+  #presets button { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; opacity: .45; padding: 4px 0; transition: opacity .2s; }
+  #presets button:hover { opacity: .8; }
+  #presets button.on { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
+  #export button { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; padding: 7px 12px; border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+  #export button:hover { background: var(--ink); color: var(--bg); }
+
+  @media (max-width: 640px) {
+    #brand { top: 16px; left: 16px; } #modes { top: 14px; right: 14px; }
+    #rail { right: 12px; gap: 8px; } #rail button { width: 15px; height: 15px; }
+    #keys { left: 16px; bottom: 14px; }
+    .poster #keys { display: none; }
+    .poster #presets { bottom: 58px; max-width: calc(100vw - 24px); flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; }
+    .poster #presets button { flex: none; }
+    .poster #export { right: 50%; transform: translateX(50%); bottom: 14px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+  <div class="ui" id="brand"><h1>TYPE GARDEN</h1><p>Letters grown into flowers · 2026</p></div>
+  <div class="ui" id="modes"><button data-mode="type" class="on">Type</button><button data-mode="poster">Poster</button></div>
+  <div class="ui" id="rail"></div>
+  <div class="ui" id="keys">type → grow        space → cut
+backspace → wither  enter → clear</div>
+  <div class="ui" id="presets"></div>
+  <div class="ui" id="export"><button data-export="png">PNG</button><button data-export="svg">SVG</button></div>
+</div>
+<input id="type" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Type to grow a garden">
+
+<script>
+(() => {
+'use strict';
+
+/* ======================= CONFIG ======================= */
+const SERIF = { family: 'Playfair Display', weight: 700 };   // ← change this line to swap the serif (any Google Font)
+const PALETTES = [
+  // name          background  [petal outer, mid,     heart]       stem/leaf  flower line type
+  ['Dusk',        '#0B0B12', ['#FFB3C7', '#F06292', '#B0174F'], '#3E8C72', '#FFE3EC', '#F5F0EA'],
+  ['Marigold',    '#15110A', ['#FFD180', '#FF9800', '#D24A00'], '#6A9A2E', '#FFF3D6', '#FFF8EC'],
+  ['Lavender',    '#EFEBF6', ['#D9CCF0', '#9575CD', '#4B2A9B'], '#2E5E4E', '#F6F1FF', '#1B1530'],
+  ['Coral reef',  '#0E1C1F', ['#FFCCBC', '#FF7043', '#C2361A'], '#4DB6AC', '#FFF1EA', '#FFFFFF'],
+  ['Peony',       '#FBF3EE', ['#F8BBD0', '#EC407A', '#9C0F4E'], '#1F5F2A', '#FFF0F5', '#151515'],
+  ['Indigo',      '#0A0F2C', ['#C5CAE9', '#6F7FD6', '#2A3596'], '#8BC34A', '#EEF0FF', '#FFFFFF'],
+  ['Saffron',     '#7A1F12', ['#FFE7A3', '#FFC233', '#F08A00'], '#F3D9B1', '#7A1F12', '#FFF4E0'],
+  ['Mint',        '#E6F2EC', ['#FFD3C2', '#FF8A65', '#D84315'], '#2F7D5B', '#FFF6F1', '#0F2A20'],
+  ['Ember',       '#000000', ['#FF8A5B', '#FF3D00', '#9E0000'], '#3257FF', '#FFD3C2', '#FFFFFF'],
+  ['Mono',        '#000000', ['#F5F5F5', '#BDBDBD', '#7A7A7A'], '#5A5A5A', '#111111', '#FFFFFF'],
+];
+const PRESETS = [
+  ['breathe', 'Breathe', 3000], ['grow', 'Grow & wither', 6000], ['typed', 'Typed', 5000], ['gust', 'Gust', 4000],
+  ['reach', 'Reach', 6000], ['scatter', 'Scatter', 6000], ['visitor', 'Visitor', 7000],
+];
+const BROWN = { petal: ['#9A7650', '#7A5532', '#57391E'], stem: '#7C6A3C', line: '#3E2C1A', type: '#7A5532' };
+const GROW_MS = 900, WITHER_MS = 700, FADE_MS = 350, CUT_MS = 260, MAX_LETTERS = 90, STEPS = 24, TAU = Math.PI * 2;
+const SENT = '​';
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+document.documentElement.dataset.touch = TOUCH ? 'true' : 'false';
+
+/* ======================= fonts ======================= */
+const FONT_HREF = `https://fonts.googleapis.com/css2?family=${SERIF.family.replace(/ /g, '+')}:wght@${SERIF.weight}&family=DM+Mono:wght@400;500&display=swap`;
+const fontLink = document.createElement('link');
+fontLink.rel = 'stylesheet'; fontLink.href = FONT_HREF;
+document.head.appendChild(fontLink);
+const SERIF_CSS = `"${SERIF.family}", Georgia, serif`;
+document.documentElement.style.setProperty('--serif', SERIF_CSS);
+const fontFor = size => `${SERIF.weight} ${size.toFixed(2)}px ${SERIF_CSS}`;
+
+/* ======================= helpers ======================= */
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const c01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const easeOutBack = t => { const c1 = 1.55, c3 = c1 + 1, u = t - 1; return 1 + c3 * u * u * u + c1 * u * u; };
+const easeOutCubic = t => 1 - (1 - t) * (1 - t) * (1 - t);
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const smooth = (a, b, v) => { const t = c01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+function rng32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function seedFor(i) { let h = Math.imul(i + 1, 2654435761) ^ 0x9E3779B9; h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return (h ^ h >>> 16) >>> 0; }
+function hexRgb(h) { h = h.replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function mixHex(a, b, t) { const A = hexRgb(a), B = hexRgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+
+/* ======================= palette (with 350ms cross-fade) ======================= */
+function makePal(row) { const [name, bg, petal, stem, line, type] = row; return { name, bg, petal: petal.slice(), stem, line, type, matte: mixHex(bg, type, .07) }; }
+function mixPal(A, B, t) {
+  return { name: B.name, bg: mixHex(A.bg, B.bg, t), petal: [0, 1, 2].map(i => mixHex(A.petal[i], B.petal[i], t)),
+    stem: mixHex(A.stem, B.stem, t), line: mixHex(A.line, B.line, t), type: mixHex(A.type, B.type, t), matte: mixHex(A.matte, B.matte, t) };
+}
+let palIdx = 0, pal = makePal(PALETTES[0]), palSteps = null, palT0 = 0;
+function setPalette(i) {
+  const target = makePal(PALETTES[i]);
+  palSteps = []; for (let k = 0; k <= STEPS; k++) palSteps.push(mixPal(pal, target, k / STEPS));
+  palT0 = performance.now(); palIdx = i;
+  document.documentElement.style.setProperty('--bg', target.bg);
+  document.documentElement.style.setProperty('--ink', target.type);
+  [...rail.children].forEach((b, j) => b.classList.toggle('on', j === i));
+}
+
+/* ======================= DOM ======================= */
+const app = document.getElementById('app'), canvas = document.getElementById('c'), input = document.getElementById('type');
+const rail = document.getElementById('rail'), presetsEl = document.getElementById('presets');
+let ctx = canvas.getContext('2d');
+PALETTES.forEach((p, i) => {
+  const b = document.createElement('button');
+  b.title = p[0]; b.setAttribute('aria-label', p[0] + ' palette');
+  b.style.background = `conic-gradient(${p[2][0]} 0 33.3%, ${p[2][1]} 0 66.6%, ${p[2][2]} 0)`;
+  b.onclick = () => setPalette(i);
+  rail.appendChild(b);
+});
+rail.children[0].classList.add('on');
+PRESETS.forEach((p, i) => {
+  const b = document.createElement('button'); b.textContent = p[1]; b.onclick = () => setPreset(i); presetsEl.appendChild(b);
+});
+
+/* ======================= state ======================= */
+let W = 0, H = 0, dpr = 1;
+let mode = 'type', presetIdx = 0, presetT0 = 0;
+const letters = [];           // alive + withering, in typed order
+let order = [];               // alive letters in layout order (rebuilt on layout only)
+let size = 100, fontStr = fontFor(100), nIdx = 0, visitorL = null;
+const F = { x: 0, y: 0, w: 0, h: 0 };          // poster frame
+const BOX = { x: 0, y: 0, w: 0, h: 0 };        // layout box in use
+const ST = { g: 1, w: 0, sway: 0, fs: 1, alpha: 1, cut: 0 };   // reused per-letter state
+const QP = { x: 0, y: 0, dx: 0, dy: 0 };                       // reused curve point
+const PF = { ms: 0, front: 0, lx: 0, ly: 0 };                  // reused per-frame preset values
+
+/* ======================= glyph analysis (cached) ======================= */
+const glyphCache = new Map();
+const scratch = document.createElement('canvas');
+const sctx = scratch.getContext('2d', { willReadFrequently: true });
+function analyzeGlyph(ch, sz) {
+  const key = sz.toFixed(2) + '|' + ch;
+  let A = glyphCache.get(key);
+  if (A) return A;
+  if (glyphCache.size > 800) glyphCache.clear();
+  sctx.font = fontFor(sz);
+  A = { adv: sctx.measureText(ch).width, n: 0, edges: null, top: 0, bottom: 0, left: 0, right: 0, topX: 0 };
+  if (ch.trim() !== '') {
+    const pad = Math.ceil(sz * .35), base = Math.ceil(sz * 1.15);
+    const w = Math.ceil(A.adv + pad * 2), h = Math.ceil(sz * 1.65);
+    scratch.width = w; scratch.height = h;
+    sctx.font = fontFor(sz); sctx.fillStyle = '#000'; sctx.textBaseline = 'alphabetic'; sctx.textAlign = 'left';
+    sctx.fillText(ch, pad, base);
+    const data = sctx.getImageData(0, 0, w, h).data;
+    const step = Math.max(1, Math.round(sz / 60)), gw = Math.ceil(w / step), gh = Math.ceil(h / step);
+    const grid = new Uint8Array(gw * gh);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) grid[y * gw + x] = data[((y * step) * w + x * step) * 4 + 3] > 100 ? 1 : 0;
+    const pts = []; let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity, topX = 0;
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      const i = y * gw + x; if (!grid[i]) continue;
+      const px = x * step - pad, py = y * step - base;
+      if (py < top) { top = py; topX = px; }
+      if (py > bottom) bottom = py; if (px < left) left = px; if (px > right) right = px;
+      if (x === 0 || y === 0 || x === gw - 1 || y === gh - 1 || !grid[i - 1] || !grid[i + 1] || !grid[i - gw] || !grid[i + gw]) pts.push(px, py);
+    }
+    if (pts.length) Object.assign(A, { edges: new Float32Array(pts), n: pts.length / 2, top, bottom, left, right, topX });
+  }
+  glyphCache.set(key, A);
+  return A;
+}
+
+/* ======================= plant geometry (built once per letter per size) ======================= */
+const LEAF = (() => {   // unit teardrop: two mirrored halves, base at x=0, tip at x=1
+  const K = 14, a = new Float32Array(K * 4);
+  for (let i = 0; i < K; i++) { const t = i / (K - 1), hw = .5 * Math.sin(Math.PI * Math.pow(t, .7)); a[i * 2] = t; a[i * 2 + 1] = -hw; }
+  for (let i = 0; i < K; i++) { const j = K + i, s = K - 1 - i; a[j * 2] = a[s * 2]; a[j * 2 + 1] = -a[s * 2 + 1]; }
+  return a;
+})();
+
+function makeBand(rng, R, ex, ey, rot, n, amp, ox, oy) {
+  const K = 44, a = new Float32Array(K * 2), ph = rng() * TAU, ph2 = rng() * TAU, cr = Math.cos(rot), sr = Math.sin(rot);
+  for (let i = 0; i < K; i++) {
+    const th = i / K * TAU;
+    const r = R * (1 - amp + 2 * amp * Math.pow(Math.abs(Math.sin(n * th / 2 + ph)), .55) + .05 * Math.sin(3 * th + ph2));
+    const x = ox + r * Math.cos(th) * ex, y = oy + r * Math.sin(th) * ey;
+    a[i * 2] = x * cr - y * sr; a[i * 2 + 1] = x * sr + y * cr;
+  }
+  return a;
+}
+function makeFlower(rng, x, y, R, front, delay) {
+  const rot = (rng() - .5) * 1.2, ey = .76 + rng() * .16;
+  const hx = (rng() - .5) * R * .12, hy = -R * (.06 + rng() * .08);
+  const bands = [
+    makeBand(rng, R, 1, ey, rot, 5 + (rng() * 3 | 0), .13 + rng() * .05, 0, 0),
+    makeBand(rng, R * (.64 + rng() * .08), 1, ey, rot + (rng() - .5) * .5, 4 + (rng() * 3 | 0), .12 + rng() * .04, hx * .5, hy * .5),
+    makeBand(rng, R * (.34 + rng() * .07), 1, ey, rot + (rng() - .5) * .8, 3 + (rng() * 2 | 0), .1 + rng() * .04, hx, hy),
+  ];
+  const S = 40, sp = new Float32Array(S * 2), turns = 2.1 + rng() * .6, rh = R * .34, ph = rng() * TAU, cr = Math.cos(rot), sr = Math.sin(rot);
+  for (let i = 0; i < S; i++) {
+    const t = i / (S - 1), th = ph + t * turns * TAU, r = rh * .85 * t;
+    const px = hx + r * Math.cos(th), py = hy + r * Math.sin(th) * ey;
+    sp[i * 2] = px * cr - py * sr; sp[i * 2 + 1] = px * sr + py * cr;
+  }
+  return { x, y, R, front, delay, bands, spiral: sp };
+}
+function pickEdge(A, rng, yMin, yMax, avoid, minDist) {
+  for (let t = 0; t < 80; t++) {
+    const i = (rng() * A.n) | 0, x = A.edges[i * 2], y = A.edges[i * 2 + 1];
+    if (y < yMin || y > yMax) continue;
+    let ok = true;
+    for (let k = 0; k < avoid.length; k += 2) if (Math.hypot(x - avoid[k], y - avoid[k + 1]) < minDist) { ok = false; break; }
+    if (ok) return [x, y];
+  }
+  return null;
+}
+function buildGeo(L, sz) {
+  const A = analyzeGlyph(L.ch, sz);
+  if (!A.n) return null;
+  const rng = rng32(L.seed);
+  const h = A.bottom - A.top, small = h < sz * .3;
+  const geo = { size: sz, rootX: 0, rootY: sz * .035, droopDir: rng() < .5 ? -1 : 1, stems: [] };
+  geo.rootX = (A.left + A.right) / 2 + (rng() - .5) * Math.min(A.right - A.left, sz * .3) * .5;
+  const anchors = [];
+  const main = pickEdge(A, rng, A.top, A.top + h * .28, anchors, 0) || [A.topX, A.top];
+  anchors.push(main[0], main[1]);
+  const count = small ? 1 : 1 + (rng() < .85 ? 1 : 0) + (rng() < .45 ? 1 : 0);
+  if (count > 1) { const p = pickEdge(A, rng, A.top + h * .2, A.top + h * .78, anchors, sz * .3); if (p) anchors.push(p[0], p[1]); }
+  if (count > 2) { const p = pickEdge(A, rng, A.top, A.bottom - h * .1, anchors, sz * .28); if (p) anchors.push(p[0], p[1]); }
+  const RAD = [[.13, .05], [.085, .04], [.06, .025]], DELAY = [.4, .5, .58];
+  for (let j = 0; j < anchors.length / 2; j++) {
+    const tx = anchors[j * 2], ty = anchors[j * 2 + 1];
+    const rx = geo.rootX + (rng() - .5) * sz * .12, ry = geo.rootY;
+    const dx = tx - rx, dy = ty - ry, len = Math.hypot(dx, dy) || 1, bend = (rng() - .5) * .5 * len;
+    const stem = { rx, ry, tx, ty, cx: (rx + tx) / 2 - dy / len * bend, cy: (ry + ty) / 2 + dx / len * bend,
+      w: sz * (j === 0 ? .04 : .028), delay: DELAY[j], leaves: [], flower: null };
+    const nl = j === 0 ? 2 + (rng() < .5 ? 1 : 0) : (rng() < .6 ? 1 : 0);
+    let side = rng() < .5 ? -1 : 1;
+    for (let q = 0; q < nl; q++) {
+      const ll = sz * (.15 + rng() * .08) * (j ? .72 : 1);
+      stem.leaves.push({ t: .2 + q * (.5 / Math.max(nl, 1)) + rng() * .08, side, len: ll, wid: ll * (.38 + rng() * .12), ang: .55 + rng() * .35 });
+      side = -side;
+    }
+    const R = sz * (RAD[j][0] + rng() * RAD[j][1]) * (small ? .6 : 1);
+    stem.flower = makeFlower(rng, tx, ty, R, j === 0 ? true : j === 1 ? rng() < .5 : false, DELAY[j]);
+    geo.stems.push(stem);
+  }
+  return geo;
+}
+
+/* ======================= layout ======================= */
+function layout(snap) {
+  order = letters.filter(l => l.dead === null);
+  if (mode === 'poster') { BOX.x = F.x; BOX.y = F.y; BOX.w = F.w; BOX.h = F.h * .9; size = F.w * .22; }
+  else { BOX.x = 0; BOX.y = 0; BOX.w = W; BOX.h = H; size = clamp(Math.min(W * .2, H * .24), 40, 200); }
+  const maxW = BOX.w * .86;
+  let lines;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    lines = wrap(maxW);
+    if (lines.length * size * 1.5 <= BOX.h * .78 && lines.length <= 4) break;
+    size *= .87;
+  }
+  fontStr = fontFor(size);
+  const lh = size * 1.5, top = BOX.y + BOX.h / 2 - lines.length * lh / 2;
+  nIdx = 0;
+  lines.forEach((ln, k) => {
+    let e = ln[1]; while (e > ln[0] && order[e - 1].ch === ' ') e--;
+    let lw = 0; for (let i = ln[0]; i < e; i++) lw += analyzeGlyph(order[i].ch, size).adv;
+    let x = BOX.x + (BOX.w - lw) / 2; const y = top + k * lh + lh * .7;
+    for (let i = ln[0]; i < ln[1]; i++) {
+      const L = order[i];
+      L.tx = x; L.ty = y; L.line = k;
+      if (L.x === null || snap) { L.x = x; L.y = y; }
+      x += analyzeGlyph(L.ch, size).adv;
+      if (L.ch !== ' ') { L.idx = nIdx++; if (!L.geo || L.geo.size !== size) L.geo = buildGeo(L, size); } else L.idx = -1;
+    }
+  });
+  const withGeo = order.filter(l => l.geo);
+  visitorL = withGeo.length ? withGeo[(withGeo.length - 1) >> 1] : null;
+}
+function wrap(maxW) {
+  const lines = []; let start = 0, acc = 0, lastSpace = -1;
+  for (let i = 0; i < order.length; i++) {
+    const ch = order[i].ch, adv = analyzeGlyph(ch, size).adv;
+    if (ch === ' ') { lastSpace = i; acc += adv; continue; }
+    if (acc + adv > maxW && i > start) {
+      if (lastSpace >= start) { lines.push([start, lastSpace + 1]); start = lastSpace + 1; }
+      else { lines.push([start, i]); start = i; }
+      acc = 0; for (let j = start; j < i; j++) acc += analyzeGlyph(order[j].ch, size).adv;
+      lastSpace = -1;
+    }
+    acc += adv;
+  }
+  lines.push([start, order.length]);
+  return lines;
+}
+
+/* ======================= typing ======================= */
+let lastVal = SENT, composing = false;
+input.value = SENT;
+function aliveText() { let s = ''; for (let i = 0; i < letters.length; i++) if (letters[i].dead === null) s += letters[i].ch; return s; }
+function syncInput() { input.value = SENT + aliveText(); lastVal = input.value; const n = input.value.length; try { input.setSelectionRange(n, n); } catch { } }
+function lastAlive() { for (let i = letters.length - 1; i >= 0; i--) if (letters[i].dead === null) return letters[i]; return null; }
+function addChar(ch, born) {
+  let alive = 0; for (const l of letters) if (l.dead === null) alive++;
+  if (alive >= MAX_LETTERS) return;
+  const prev = lastAlive();
+  if (ch === ' ' && prev && prev.ch !== ' ') prev.cutAt = born;
+  letters.push({ ch, born: REDUCED ? born - GROW_MS : born, dead: null, seed: seedFor(alive), cutAt: 0,
+    x: null, y: null, tx: 0, ty: 0, line: 0, idx: -1, geo: null });
+}
+function witherLast(units, now) {
+  while (units > 0) {
+    const L = lastAlive(); if (!L) break;
+    L.dead = now; units -= L.ch.length;
+    if (L.ch === ' ') { const p = lastAlive(); if (p) p.cutAt = 0; }
+  }
+}
+function clearAll() {
+  const now = performance.now();
+  for (const L of letters) if (L.dead === null) L.dead = now;
+  layout(); syncInput();
+}
+function handleInput() {
+  const v = input.value, old = lastVal, now = performance.now();
+  let p = 0; const n = Math.min(v.length, old.length);
+  while (p < n && v.charCodeAt(p) === old.charCodeAt(p)) p++;
+  let removed = old.length - p;
+  if (p === 0 && removed > 0) removed--;                     // the sentinel itself was deleted
+  const added = v.slice(p).replace(/[​\r\n\t]/g, '');
+  if (removed > 0) witherLast(removed, now);
+  let k = 0; for (const ch of added) addChar(ch, now + (added.length > 2 ? k++ * 40 : 0));   // pastes grow in a ripple
+  layout(); syncInput();
+}
+input.addEventListener('compositionstart', () => { composing = true; });
+input.addEventListener('compositionend', () => { composing = false; handleInput(); });
+input.addEventListener('input', e => { if (!composing && !e.isComposing) handleInput(); });
+input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearAll(); } });
+addEventListener('keydown', e => { if (document.activeElement !== input && !e.metaKey && !e.ctrlKey) input.focus(); });
+const focusInput = () => { if (document.activeElement !== input) input.focus({ preventScroll: true }); };
+app.addEventListener('pointerdown', e => { if (!e.target.closest('button')) { if (!TOUCH) e.preventDefault(); focusInput(); } });
+app.addEventListener('click', e => { if (TOUCH && !e.target.closest('button')) focusInput(); });
+document.querySelectorAll('.ui button').forEach(b => b.addEventListener('pointerdown', e => { if (!TOUCH) e.preventDefault(); }));
+
+/* ======================= modes, presets, export ======================= */
+function setMode(m) {
+  mode = m; document.body.classList.toggle('poster', m === 'poster');
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  presetT0 = performance.now(); layout(true);
+}
+function setPreset(i) {
+  presetIdx = i; presetT0 = performance.now();
+  [...presetsEl.children].forEach((b, j) => b.classList.toggle('on', j === i));
+}
+setPreset(0);
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+document.querySelectorAll('#export button').forEach(b => b.onclick = () => exportPoster(b.dataset.export));
+
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function exportPoster(kind) {
+  const now = performance.now(), S = 2, w = Math.round(F.w * S), h = Math.round(F.h * S);
+  const slug = (aliveText().trim().replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'garden').slice(0, 40);
+  if (palSteps) { pal = palSteps[STEPS]; palSteps = null; }
+  if (kind === 'png') {
+    const off = document.createElement('canvas'); off.width = w; off.height = h;
+    const c = off.getContext('2d'); c.scale(S, S); c.translate(-F.x, -F.y);
+    drawPosterContent(c, now);
+    off.toBlob(b => download(b, `type-garden-${slug}.png`), 'image/png');
+  } else {
+    const rec = new SvgCtx(w, h); rec.scale(S, S); rec.translate(-F.x, -F.y);
+    drawPosterContent(rec, now);
+    download(new Blob([rec.toString()], { type: 'image/svg+xml' }), `type-garden-${slug}.svg`);
+  }
+}
+
+/* A tiny recording context: the same draw code renders to canvas or to SVG markup. */
+class SvgCtx {
+  constructor(w, h) { this.w = w; this.h = h; this.out = []; this.m = [1, 0, 0, 1, 0, 0]; this.stack = []; this.d = '';
+    this.fillStyle = '#000'; this.strokeStyle = '#000'; this.lineWidth = 1; this.lineCap = 'butt'; this.lineJoin = 'round';
+    this.globalAlpha = 1; this.font = '10px serif'; this.textAlign = 'start'; this.textBaseline = 'alphabetic'; }
+  save() { this.stack.push([this.m.slice(), this.fillStyle, this.strokeStyle, this.lineWidth, this.lineCap, this.globalAlpha, this.font, this.textAlign, this.textBaseline]); }
+  restore() { const s = this.stack.pop(); if (s) [this.m, this.fillStyle, this.strokeStyle, this.lineWidth, this.lineCap, this.globalAlpha, this.font, this.textAlign, this.textBaseline] = s; }
+  transform(a, b, c, d, e, f) { const m = this.m; this.m = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]]; }
+  setTransform(a, b, c, d, e, f) { this.m = [a, b, c, d, e, f]; }
+  translate(x, y) { this.transform(1, 0, 0, 1, x, y); }
+  scale(x, y) { this.transform(x, 0, 0, y, 0, 0); }
+  rotate(r) { const c = Math.cos(r), s = Math.sin(r); this.transform(c, s, -s, c, 0, 0); }
+  P(x, y) { const m = this.m; return (m[0] * x + m[2] * y + m[4]).toFixed(2) + ' ' + (m[1] * x + m[3] * y + m[5]).toFixed(2); }
+  beginPath() { this.d = ''; }
+  moveTo(x, y) { this.d += 'M' + this.P(x, y); }
+  lineTo(x, y) { this.d += (this.d ? 'L' : 'M') + this.P(x, y); }
+  quadraticCurveTo(a, b, x, y) { this.d += 'Q' + this.P(a, b) + ' ' + this.P(x, y); }
+  bezierCurveTo(a, b, c, d, x, y) { this.d += 'C' + this.P(a, b) + ' ' + this.P(c, d) + ' ' + this.P(x, y); }
+  closePath() { this.d += 'Z'; }
+  rect(x, y, w, h) { this.moveTo(x, y); this.lineTo(x + w, y); this.lineTo(x + w, y + h); this.lineTo(x, y + h); this.closePath(); }
+  arc(x, y, r, a0, a1) { const n = 32; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; (i === 0 && (!this.d || this.d.endsWith('Z')) ? this.moveTo : this.lineTo).call(this, x + r * Math.cos(a), y + r * Math.sin(a)); } }
+  clip() { }
+  op() { return this.globalAlpha < 1 ? ` opacity="${this.globalAlpha.toFixed(3)}"` : ''; }
+  fill() { if (this.d) this.out.push(`<path d="${this.d}" fill="${this.fillStyle}"${this.op()}/>`); }
+  stroke() { if (!this.d) return; const m = this.m, k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+    this.out.push(`<path d="${this.d}" fill="none" stroke="${this.strokeStyle}" stroke-width="${(this.lineWidth * k).toFixed(2)}" stroke-linecap="${this.lineCap}" stroke-linejoin="round"${this.op()}/>`); }
+  fillRect(x, y, w, h) { const d = this.d; this.beginPath(); this.rect(x, y, w, h); this.fill(); this.d = d; }
+  fillText(t, x, y) {
+    const f = this.font, sz = /([\d.]+)px/.exec(f), wt = /^(\d{3})\s/.exec(f), fam = f.slice(f.indexOf('px') + 3).replace(/"/g, "'");
+    const anchor = this.textAlign === 'center' ? 'middle' : (this.textAlign === 'right' || this.textAlign === 'end') ? 'end' : 'start';
+    const esc = t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    this.out.push(`<text transform="matrix(${this.m.map(v => +v.toFixed(4)).join(' ')})" x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-family="${fam}" font-size="${sz ? sz[1] : 10}" font-weight="${wt ? wt[1] : 400}" text-anchor="${anchor}" fill="${this.fillStyle}"${this.op()}>${esc}</text>`);
+  }
+  toString() { return `<svg xmlns="http://www.w3.org/2000/svg" width="${this.w}" height="${this.h}" viewBox="0 0 ${this.w} ${this.h}"><style>@import url('${FONT_HREF.replace(/&/g, '&amp;')}');</style>${this.out.join('')}</svg>`; }
+}
+
+/* ======================= drawing ======================= */
+function quadAt(x0, y0, cx, cy, x1, y1, t) {
+  const u = 1 - t;
+  QP.x = u * u * x0 + 2 * u * t * cx + t * t * x1; QP.y = u * u * y0 + 2 * u * t * cy + t * t * y1;
+  QP.dx = 2 * u * (cx - x0) + 2 * t * (x1 - cx); QP.dy = 2 * u * (cy - y0) + 2 * t * (y1 - cy);
+}
+function strokeTapered(c, x0, y0, cx, cy, x1, y1, p, w0, color) {
+  if (p <= 0) return;
+  c.strokeStyle = color; c.lineCap = 'round';
+  let px = x0, py = y0; const N = 12;
+  for (let i = 1; i <= N; i++) {
+    quadAt(x0, y0, cx, cy, x1, y1, p * i / N);
+    c.lineWidth = w0 * (1 - .72 * (i - .5) / N);
+    c.beginPath(); c.moveTo(px, py); c.lineTo(QP.x, QP.y); c.stroke();
+    px = QP.x; py = QP.y;
+  }
+}
+function drawLeaf(c, x, y, ang, len, wid, k, p) {
+  if (k <= .01) return;
+  c.save(); c.translate(x, y); c.rotate(ang);
+  const L = LEAF, lx = len * k, ly = wid * k;
+  c.beginPath(); c.moveTo(L[0] * lx, L[1] * ly);
+  for (let i = 2; i < L.length; i += 2) c.lineTo(L[i] * lx, L[i + 1] * ly);
+  c.closePath(); c.fillStyle = p.stem; c.fill();
+  const a = c.globalAlpha; c.globalAlpha = a * .4;
+  c.beginPath(); c.moveTo(lx * .06, 0); c.quadraticCurveTo(lx * .45, ly * .06, lx * .82, 0);
+  c.strokeStyle = p.line; c.lineWidth = Math.max(.6, size * .006); c.stroke();
+  c.globalAlpha = a; c.restore();
+}
+function drawFlower(c, f, k, p) {
+  if (k <= .02) return;
+  c.save(); c.translate(f.x, f.y); c.scale(k, k);
+  const lw = Math.max(.7, size * .007) / k, a = c.globalAlpha;
+  for (let b = 0; b < 3; b++) {
+    const B = f.bands[b];
+    c.beginPath(); c.moveTo(B[0], B[1]);
+    for (let i = 2; i < B.length; i += 2) c.lineTo(B[i], B[i + 1]);
+    c.closePath(); c.fillStyle = p.petal[b]; c.fill();
+    if (b < 2) { c.globalAlpha = a * .35; c.strokeStyle = p.line; c.lineWidth = lw; c.stroke(); c.globalAlpha = a; }
+  }
+  const S = f.spiral;
+  c.beginPath(); c.moveTo(S[0], S[1]);
+  for (let i = 2; i < S.length; i += 2) c.lineTo(S[i], S[i + 1]);
+  c.strokeStyle = p.line; c.lineWidth = lw * 1.25; c.lineCap = 'round'; c.stroke();
+  c.restore();
+}
+
+// pass 0 = stems, leaves, back flowers · pass 2 = front flowers
+function drawPlant(c, L, pass, p, alpha, g, w) {
+  if (alpha <= .003) return;
+  const geo = L.geo;
+  c.save(); c.globalAlpha = alpha;
+  c.translate(L.x + geo.rootX, L.y + geo.rootY);
+  c.rotate(ST.sway + w * .55 * geo.droopDir);
+  const s = 1 - .45 * w; c.scale(s, s);
+  c.translate(-geo.rootX, -geo.rootY + w * geo.size * .14);
+  for (let j = 0; j < geo.stems.length; j++) {
+    const st = geo.stems[j], f = st.flower;
+    const sp = easeOutCubic(c01(g / (st.delay + .08)));
+    const fk = easeOutBack(c01((g - st.delay) / (1 - st.delay))) * ST.fs * (1 - .3 * w);
+    if (pass === 0) {
+      strokeTapered(c, st.rx, st.ry, st.cx, st.cy, st.tx, st.ty, sp, st.w, p.stem);
+      for (let q = 0; q < st.leaves.length; q++) {
+        const lf = st.leaves[q]; if (sp <= lf.t) continue;
+        quadAt(st.rx, st.ry, st.cx, st.cy, st.tx, st.ty, lf.t);
+        drawLeaf(c, QP.x, QP.y, Math.atan2(QP.dy, QP.dx) + lf.side * lf.ang * (1 + w * .6), lf.len, lf.wid * lf.side, easeOutBack(c01((sp - lf.t) / .3)), p);
+      }
+      if (!f.front) drawFlower(c, f, fk, p);
+    } else if (f.front) drawFlower(c, f, fk, p);
+  }
+  c.restore();
+}
+
+function liveState(L, now) {
+  ST.g = (now - L.born) / GROW_MS; ST.w = L.dead === null ? 0 : (now - L.dead) / WITHER_MS;
+  ST.sway = 0; ST.fs = 1; ST.alpha = 1; ST.cut = 0;
+}
+function posterState(L, now) {
+  ST.g = 1; ST.w = 0; ST.sway = 0; ST.fs = 1; ST.alpha = 1; ST.cut = 0;
+  if (!REDUCED && L.idx >= 0) {
+    const ms = PF.ms, i = L.idx, N = Math.max(nIdx, 1), id = PRESETS[presetIdx][0];
+    const rootX = L.x + (L.geo ? L.geo.rootX : 0);
+    if (id === 'breathe') { const ph = ms / 3000 * TAU + i * .55; ST.sway = .05 * Math.sin(ph); ST.fs = 1 + .045 * Math.sin(ph + 1.2); }
+    else if (id === 'grow') { ST.g = (ms - 150 - i * 90) / GROW_MS; ST.w = (ms - 4000 - i * 60) / WITHER_MS; }
+    else if (id === 'typed') { const born = 200 + i * Math.min(200, 2600 / N); ST.g = (ms - born) / GROW_MS; ST.cut = c01((ms - 3500) / 300); ST.alpha = 1 - c01((ms - 4300) / 550); }
+    else if (id === 'gust') { const d = (rootX - PF.front) / (size * 1.6), e = Math.exp(-d * d); ST.sway = .015 * Math.sin(ms / 500 + i) + .27 * e * (d < 0 ? 1 : .7); ST.fs = 1 - .06 * e; }
+    else if (id === 'reach') { ST.sway = clamp((PF.lx - rootX) / BOX.w * .7, -.3, .3) + .01 * Math.sin(ms / 700 + i); }
+    else if (id === 'scatter') { const local = (ms / 6000 + (L.seed % 997) / 997) % 1; ST.fs = Math.pow(Math.sin(Math.PI * local), .7); }
+    else if (id === 'visitor') { ST.sway = .02 * Math.sin(ms / 7000 * TAU * 2 + i * .6); if (L === visitorL) ST.fs = 1 - .08 * Math.sin(Math.PI * c01((ms - 2600) / 450)); }
+  }
+  if (L.dead !== null) ST.w = Math.max(ST.w, (now - L.dead) / WITHER_MS);
+}
+
+function drawRunners(c, now, stateFn, live) {
+  const N = order.length;
+  for (let k = 0; k < N; k++) {
+    const a = order[k]; if (!a.geo) continue;
+    stateFn(a, now); const aAlpha = ST.alpha * (1 - c01(ST.w)), aG = c01(ST.g);
+    const b = k + 1 < N ? order[k + 1] : null;
+    const x0 = a.x + a.geo.rootX, y0 = a.y + a.geo.rootY, sw = size * .022;
+    if (b && b.geo && b.line === a.line) {            // the hedge: a low runner from root to root
+      stateFn(b, now);
+      const rp = easeOutCubic(c01(c01(ST.g) / .55)) * (1 - ST.cut), al = Math.min(aAlpha, ST.alpha * (1 - c01(ST.w)));
+      if (rp <= 0 || al <= .003) continue;
+      const x1 = b.x + b.geo.rootX, y1 = b.y + b.geo.rootY;
+      const cx = (x0 + x1) / 2, cy = Math.max(y0, y1) + size * (.1 + (a.seed % 7) * .008);
+      c.globalAlpha = al;
+      strokeTapered(c, x0, y0, cx, cy, x1, y1, rp, sw, pal.stem);
+      if (rp > .5) { quadAt(x0, y0, cx, cy, x1, y1, .5); drawLeaf(c, QP.x, QP.y, -Math.PI / 2 + ((a.seed & 1) ? .7 : -.7), size * .1, size * .042, easeOutBack(c01((rp - .5) / .4)), pal); }
+    } else if (a.cutAt && live && aG > 0) {          // space: the stem is cut, leaving a stub and a falling snip
+      const t = REDUCED ? 1 : c01((now - a.cutAt) / CUT_MS), sx = size * .3;
+      c.globalAlpha = aAlpha;
+      strokeTapered(c, x0, y0, x0 + sx * .5, y0 + size * .1, x0 + sx, y0 + size * .04, easeOutCubic(t), sw, pal.stem);
+      const ft = REDUCED ? 1 : c01((now - a.cutAt - CUT_MS) / 650);
+      if (ft > 0 && ft < 1) {
+        const fx = x0 + sx * 1.15 + ft * size * .08, fy = y0 + size * .04 + ft * ft * size * .45;
+        c.globalAlpha = aAlpha * (1 - ft);
+        c.save(); c.translate(fx, fy); c.rotate(ft * 2.2);
+        c.beginPath(); c.moveTo(-size * .05, 0); c.lineTo(size * .05, 0); c.strokeStyle = pal.stem; c.lineWidth = sw * .7; c.lineCap = 'round'; c.stroke();
+        c.restore();
+      }
+    }
+  }
+  c.globalAlpha = 1;
+}
+
+function drawScene(c, now, stateFn, live) {
+  drawRunners(c, now, stateFn, live);
+  for (let pass = 0; pass < 3; pass++) {
+    if (pass === 1) { c.font = fontStr; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = pal.type; }
+    for (let i = 0; i < letters.length; i++) {
+      const L = letters[i]; if (L.x === null || L.ch === ' ') continue;
+      stateFn(L, now);
+      const g = c01(ST.g), w = c01(ST.w);
+      if (pass === 1) {
+        const a = ST.alpha * (ST.g > 0 ? Math.min(1, ST.g * 6) : 0) * (1 - w);
+        if (a > .003) { c.globalAlpha = a; c.fillText(L.ch, L.x, L.y); }
+        continue;
+      }
+      if (!L.geo || g <= 0) continue;
+      const fade = ST.alpha * (1 - smooth(.55, 1, w));
+      if (w > 0) { drawPlant(c, L, pass, pal, fade * (1 - w), g, w); drawPlant(c, L, pass, BROWN, fade * w, g, w); }
+      else drawPlant(c, L, pass, pal, fade, g, 0);
+    }
+    c.globalAlpha = 1;
+  }
+}
+
+const GUST_Y = [.18, .31, .44, .58, .72, .83];
+function drawPosterContent(c, now) {
+  c.fillStyle = pal.bg; c.fillRect(F.x, F.y, F.w, F.h);
+  const id = PRESETS[presetIdx][0], anim = !REDUCED;
+  if (anim && id === 'reach') {
+    for (let r = 4; r >= 1; r--) { c.globalAlpha = .07; c.fillStyle = pal.line; c.beginPath(); c.arc(PF.lx, PF.ly, size * .16 * r, 0, TAU); c.fill(); }
+    c.globalAlpha = .9; c.beginPath(); c.arc(PF.lx, PF.ly, size * .05, 0, TAU); c.fill(); c.globalAlpha = 1;
+  }
+  if (order.length) drawScene(c, now, posterState, false);
+  else {
+    c.fillStyle = pal.type; c.globalAlpha = .4; c.font = `400 ${(F.w * .028).toFixed(2)}px "DM Mono", monospace`; c.textAlign = 'center';
+    c.fillText('type to plant a poster', F.x + F.w / 2, F.y + F.h / 2); c.textAlign = 'left'; c.globalAlpha = 1;
+  }
+  if (anim && id === 'gust') {
+    c.strokeStyle = pal.line; c.lineCap = 'round'; c.lineWidth = Math.max(1, F.w * .002);
+    for (let k = 0; k < GUST_Y.length; k++) {
+      const y = F.y + F.h * GUST_Y[k], x1 = PF.front - (k % 3) * F.w * .05, x0 = x1 - F.w * (.12 + (k % 2) * .06);
+      c.globalAlpha = .28; c.beginPath(); c.moveTo(x0, y); c.quadraticCurveTo((x0 + x1) / 2, y - F.h * .015, x1, y); c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+  if (anim && id === 'visitor' && visitorL && visitorL.geo) drawVisitor(c, PF.ms);
+  const fs = F.w * .022;
+  c.font = `500 ${fs.toFixed(2)}px "DM Mono", monospace`; c.fillStyle = pal.type; c.globalAlpha = .55; c.textBaseline = 'alphabetic';
+  c.textAlign = 'left'; c.fillText('TYPE GARDEN', F.x + F.w * .05, F.y + F.h * .955);
+  c.textAlign = 'right'; c.fillText(`${pal.name} · ${PRESETS[presetIdx][1]}`.toUpperCase(), F.x + F.w * .95, F.y + F.h * .955);
+  c.textAlign = 'left'; c.globalAlpha = 1;
+}
+
+function drawVisitor(c, ms) {
+  const f = visitorL.geo.stems[0].flower, s = F.w * .034;
+  const lx = visitorL.x + f.x, ly = visitorL.y + f.y - f.R * .55;
+  let x, y, flap, tilt = 0;
+  if (ms < 2600) {
+    const t = easeInOut(ms / 2600), u = 1 - t, sx = F.x - F.w * .1, sy = F.y + F.h * .12, cx = F.x + F.w * .3, cy = F.y - F.h * .05;
+    x = u * u * sx + 2 * u * t * cx + t * t * lx; y = u * u * sy + 2 * u * t * cy + t * t * ly + Math.sin(ms * .011) * s * .5 * u;
+    flap = Math.abs(Math.sin(ms * .028)); tilt = .25 * u;
+  } else if (ms < 4600) { x = lx; y = ly; flap = .55 + .45 * Math.abs(Math.sin(ms * .005)); }
+  else {
+    const t = Math.pow((ms - 4600) / 2400, 1.6), u = 1 - t, ex = F.x + F.w * 1.12, ey = F.y + F.h * .06, cx = lx + F.w * .15, cy = ly - F.h * .35;
+    x = u * u * lx + 2 * u * t * cx + t * t * ex; y = u * u * ly + 2 * u * t * cy + t * t * ey + Math.sin(ms * .012) * s * .4 * t;
+    flap = Math.abs(Math.sin(ms * .03)); tilt = .3 * t;
+  }
+  c.save(); c.translate(x, y); c.rotate(tilt);
+  for (let side = -1; side <= 1; side += 2) {
+    c.save(); c.scale(side * (.2 + .8 * flap), 1);
+    c.beginPath(); c.moveTo(0, -s * .1); c.bezierCurveTo(s * .35, -s * 1.15, s * 1.35, -s * 1.0, s * 1.05, -s * .05); c.closePath();
+    c.fillStyle = pal.petal[1]; c.fill();
+    c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(s * .95, s * .05, s * 1.0, s * .9, s * .25, s * .8); c.closePath();
+    c.fillStyle = pal.petal[0]; c.fill();
+    c.beginPath(); c.arc(s * .7, -s * .45, s * .13, 0, TAU); c.fillStyle = pal.petal[2]; c.fill();
+    c.restore();
+  }
+  c.strokeStyle = pal.type; c.lineCap = 'round'; c.lineWidth = s * .14;
+  c.beginPath(); c.moveTo(0, -s * .45); c.lineTo(0, s * .6); c.stroke();
+  c.lineWidth = s * .04;
+  c.beginPath(); c.moveTo(0, -s * .45); c.quadraticCurveTo(-s * .1, -s * .85, -s * .35, -s * .95); c.stroke();
+  c.beginPath(); c.moveTo(0, -s * .45); c.quadraticCurveTo(s * .1, -s * .85, s * .35, -s * .95); c.stroke();
+  c.restore();
+}
+
+function drawCaret(c, now) {
+  if (REDUCED ? false : (now % 1060) > 580) return;
+  const L = lastAlive();
+  let x, y;
+  if (L && L.x !== null) { x = L.x + analyzeGlyph(L.ch, size).adv + size * .06; y = L.y; }
+  else { x = W / 2; y = H / 2 + size * .3; }
+  c.globalAlpha = .7; c.fillStyle = pal.type; c.fillRect(x, y - size * .78, Math.max(1.5, size * .012), size * .9); c.globalAlpha = 1;
+}
+
+/* ======================= loop ======================= */
+let raf = 0, lastT = 0;
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  const dt = lastT ? Math.min(64, now - lastT) : 16; lastT = now;
+  if (palSteps) { const k = Math.min(STEPS, Math.floor((now - palT0) / FADE_MS * STEPS)); pal = palSteps[k]; if (k === STEPS) palSteps = null; }
+  const ease = REDUCED ? 1 : 1 - Math.exp(-dt / 90);
+  for (let i = letters.length - 1; i >= 0; i--) {
+    const L = letters[i];
+    if (L.dead !== null) { if (REDUCED || now - L.dead >= WITHER_MS) letters.splice(i, 1); continue; }
+    if (L.x !== null) { L.x += (L.tx - L.x) * ease; L.y += (L.ty - L.y) * ease; }
+  }
+  const c = ctx;
+  c.clearRect(0, 0, W, H);
+  if (mode === 'poster') {
+    const P = PRESETS[presetIdx], ms = (now - presetT0) % P[2]; PF.ms = ms;
+    PF.front = F.x - F.w * .2 + ms / P[2] * F.w * 1.4;
+    PF.lx = F.x + F.w / 2 + Math.cos(ms / 6000 * TAU) * F.w * .38; PF.ly = F.y + F.h * .2 + Math.sin(ms / 6000 * TAU) * F.h * .08;
+    c.fillStyle = pal.matte; c.fillRect(0, 0, W, H);
+    c.save(); c.beginPath(); c.rect(F.x, F.y, F.w, F.h); c.clip();
+    drawPosterContent(c, now);
+    c.restore();
+    c.globalAlpha = .18; c.strokeStyle = pal.type; c.lineWidth = 1; c.beginPath(); c.rect(F.x + .5, F.y + .5, F.w - 1, F.h - 1); c.stroke(); c.globalAlpha = 1;
+  } else {
+    c.fillStyle = pal.bg; c.fillRect(0, 0, W, H);
+    drawScene(c, now, liveState, true);
+    drawCaret(c, now);
+  }
+}
+function start() { if (!raf && !document.hidden) { lastT = 0; raf = requestAnimationFrame(frame); } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else start(); });
+
+/* ======================= sizing ======================= */
+function resize() {
+  if (TOUCH && window.visualViewport) app.style.height = visualViewport.height + 'px';
+  W = app.clientWidth; H = app.clientHeight; dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const narrow = W < 640, topR = narrow ? 64 : 76, botR = narrow ? 104 : 64, avail = Math.max(120, H - topR - botR);
+  F.w = Math.min(narrow ? W - 76 : W * .72, avail * .8); F.h = F.w * 1.25;
+  F.x = (W - F.w) / 2; F.y = topR + (avail - F.h) / 2;
+  layout(true);
+}
+addEventListener('resize', resize);
+if (window.visualViewport) {
+  visualViewport.addEventListener('resize', resize);
+  visualViewport.addEventListener('scroll', () => window.scrollTo(0, 0));
+}
+
+/* ======================= boot ======================= */
+(async () => {
+  await Promise.race([
+    new Promise(r => { fontLink.onload = r; fontLink.onerror = r; }).then(() => Promise.all([
+      document.fonts.load(`${SERIF.weight} 64px "${SERIF.family}"`), document.fonts.load('400 12px "DM Mono"'), document.fonts.load('500 12px "DM Mono"'),
+    ])).then(() => document.fonts.ready),
+    new Promise(r => setTimeout(r, 4000)),               // offline: fall back to Georgia rather than hang
+  ]).catch(() => { });
+  resize();
+  const now = performance.now();
+  [...'garden'].forEach((ch, i) => addChar(ch, now + 250 + i * 140));
+  layout(); syncInput();
+  if (!TOUCH) input.focus({ preventScroll: true });
+  start();
+})();
+})();
+</script>
+</body>
+</html>
