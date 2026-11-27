@@ -97,6 +97,20 @@ html:not([data-active="hero"]) .backdrop { opacity: 1; }
 .nav-right { display: flex; align-items: center; gap: 18px; }
 .nav-back { font: 500 10px/1 var(--sans); letter-spacing: .24em; text-transform: uppercase; text-decoration: none; color: var(--ivory-dim); padding: 10px 0; }
 .nav-back:hover { color: var(--ivory); }
+/* music toggle */
+.sound { display: inline-flex; align-items: center; gap: 10px; font: 500 10px/1 var(--sans); letter-spacing: .24em; text-transform: uppercase; color: var(--ivory-dim); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; cursor: pointer; transition: color .3s, border-color .3s; }
+.sound:hover, .sound[aria-pressed="true"] { color: var(--ivory); border-color: var(--gold); }
+.sound:focus-visible { outline: 1px solid var(--gold); outline-offset: 3px; }
+.sound-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+.sound-bars i { width: 2px; height: 3px; background: var(--gold); border-radius: 1px; transition: height .3s var(--ease); }
+.sound[aria-pressed="true"] .sound-bars i { animation: sbar 1s ease-in-out infinite alternate; }
+.sound[aria-pressed="true"] .sound-bars i:nth-child(2) { animation-delay: -.35s; }
+.sound[aria-pressed="true"] .sound-bars i:nth-child(3) { animation-delay: -.7s; }
+.sound[aria-pressed="true"] .sound-bars i:nth-child(4) { animation-delay: -.15s; }
+@keyframes sbar { from { height: 3px; } to { height: 11px; } }
+.sound.is-missing { opacity: .5; }
+@media (max-width: 560px) { .sound-txt { display: none; } .sound { padding: 9px 11px; } }
+@media (prefers-reduced-motion: reduce) { .sound[aria-pressed="true"] .sound-bars i { animation: none; height: 8px; } }
 .menu-btn { display: none; font: 500 10px/1 var(--sans); letter-spacing: .26em; text-transform: uppercase; color: var(--ivory); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 12px 18px; }
 
 .rail { position: fixed; right: calc(var(--pad) * .45); top: 50%; transform: translateY(-50%); z-index: 15; display: flex; flex-direction: column; align-items: flex-end; gap: 18px; }

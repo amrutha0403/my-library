@@ -59,6 +59,10 @@
     <a href="#war" data-sec="war"><i>VI</i><span>War</span></a>
   </nav>
   <div class="nav-right">
+    <button class="sound" id="sound" type="button" aria-pressed="false" aria-label="Play music: Mind Games by Sickick" data-magnetic>
+      <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="sound-txt">Sound</span>
+    </button>
+    <audio id="bgm" src="audio/mind-games.mp3" loop preload="none"></audio>
     <a class="nav-back" href="../index.html" data-magnetic>← Library</a>
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="navLinks"><span>Menu</span></button>
   </div>
@@ -261,6 +265,7 @@
 </dialog>
 
 <script src="main.js" defer></script>
+<script src="music.js" defer></script>
 <script type="module" src="world.js"></script>
 </body>
 </html>
